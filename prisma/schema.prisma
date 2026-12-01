@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Classroom {
+  id                 String              @id @default(cuid())
+  name               String
+  academicYear       String
+  description        String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  students           Student[]
+  attendanceSessions AttendanceSession[]
+  documents          Document[]
+
+  @@unique([name, academicYear])
+}
+
+model Student {
+  id                String             @id @default(cuid())
+  classroomId       String
+  classroom         Classroom          @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  fullName          String
+  birthYear         Int
+  birthPlace        String
+  gender            String             @default("MALE")
+  averageScore      Float?
+  rank              String             @default("TRUNG_BINH")
+  isRankOverridden  Boolean            @default(false)
+  note              String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  attendanceRecords AttendanceRecord[]
+
+  @@index([classroomId])
+  @@index([fullName])
+}
+
+model AttendanceSession {
+  id          String             @id @default(cuid())
+  classroomId String
+  classroom   Classroom          @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  date        DateTime
+  title       String?
+  createdAt   DateTime           @default(now())
+  records     AttendanceRecord[]
+
+  @@unique([classroomId, date])
+  @@index([classroomId])
+}
+
+model AttendanceRecord {
+  id        String            @id @default(cuid())
+  sessionId String
+  session   AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status    String            @default("PRESENT")
+  note      String?
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+}
+
+model SystemSetting {
+  id                     String   @id @default("default")
+  hideSensitiveForPublic Boolean  @default(false)
+  gioiMin                Float    @default(8.0)
+  khaMin                 Float    @default(6.5)
+  tbMin                  Float    @default(5.0)
+  updatedAt              DateTime @updatedAt
+}
+
+model Document {
+  id          String     @id @default(cuid())
+  classroomId String?
+  classroom   Classroom? @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  driveUrl    String
+  isPublic    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([classroomId])
+  @@index([isPublic])
+}
