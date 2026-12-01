@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Save } from "lucide-react";
+import { CalendarDays, Download, Save, Trash2 } from "lucide-react";
+import type { AttendanceSessionSummary } from "@/lib/attendance";
 import {
   ATTENDANCE_LABELS,
   GENDER_LABELS,
@@ -32,9 +33,11 @@ export function AttendanceManager({
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [title, setTitle] = useState("");
   const [items, setItems] = useState<AttendanceItem[]>([]);
+  const [history, setHistory] = useState<AttendanceSessionSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!classroomId || !date) return;
@@ -48,11 +51,12 @@ export function AttendanceManager({
         const data = (await res.json()) as {
           title: string;
           items: AttendanceItem[];
+          history: AttendanceSessionSummary[];
         };
         if (!cancelled) {
           setTitle(data.title ?? "");
           setItems(data.items ?? []);
-          setMessage(null);
+          setHistory(data.history ?? []);
           setLoading(false);
         }
       })
@@ -63,7 +67,7 @@ export function AttendanceManager({
     return () => {
       cancelled = true;
     };
-  }, [classroomId, date]);
+  }, [classroomId, date, reloadKey]);
 
   function updateItem(
     studentId: string,
@@ -97,19 +101,46 @@ export function AttendanceManager({
       });
       if (res.ok) {
         setMessage("Đã lưu điểm danh thành công.");
+        setReloadKey((k) => k + 1);
       }
     } finally {
       setSaving(false);
     }
   }
 
+  async function handleDeleteSession(sessionId: string, sessionDate: string) {
+    if (!confirm(`Xóa buổi điểm danh ngày ${sessionDate}?`)) return;
+    const res = await fetch(
+      `/api/admin/attendance?sessionId=${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      setMessage(`Đã xóa buổi điểm danh ngày ${sessionDate}.`);
+      setReloadKey((k) => k + 1);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Điểm danh theo buổi</h1>
-        <p className="text-sm text-slate-500">
-          Chọn lớp và ngày học để ghi nhận chuyên cần của từng học sinh.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Điểm danh theo buổi</h1>
+          <p className="text-sm text-slate-500">
+            Chọn lớp và ngày học để ghi nhận chuyên cần hoặc xem lại lịch sử điểm danh.
+          </p>
+        </div>
+
+        <a
+          href={
+            classroomId
+              ? `/api/admin/attendance/export?classroomId=${encodeURIComponent(classroomId)}`
+              : "/api/admin/attendance/export"
+          }
+          className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+        >
+          <Download className="h-4 w-4" />
+          Xuất Excel điểm danh
+        </a>
       </div>
 
       <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
@@ -238,12 +269,79 @@ export function AttendanceManager({
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
           {saving ? "Đang lưu..." : "Lưu điểm danh"}
         </button>
       )}
+
+      {/* Attendance Session History */}
+      <div className="space-y-3 pt-2">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <CalendarDays className="h-4 w-4 text-indigo-600" />
+          Lịch sử các buổi đã điểm danh ({history.length})
+        </h2>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
+              <tr>
+                <th className="px-4 py-3">Ngày</th>
+                <th className="px-4 py-3">Buổi học</th>
+                <th className="px-4 py-3">Có mặt</th>
+                <th className="px-4 py-3">Muộn</th>
+                <th className="px-4 py-3">Vắng (P/KP)</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {history.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                    Chưa có buổi điểm danh nào cho lớp này.
+                  </td>
+                </tr>
+              ) : (
+                history.map((session) => (
+                  <tr key={session.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => setDate(session.date)}
+                        className="cursor-pointer text-indigo-600 hover:underline"
+                      >
+                        {session.date}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {session.title ?? "-"}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-emerald-700">
+                      {session.present}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-amber-700">
+                      {session.late}
+                    </td>
+                    <td className="px-4 py-3 text-rose-700">
+                      {session.excused} / {session.unexcused}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSession(session.id, session.date)}
+                        className="rounded p-1.5 text-rose-600 hover:bg-rose-50"
+                        title="Xóa buổi điểm danh"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

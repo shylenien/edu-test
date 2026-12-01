@@ -12,6 +12,9 @@ export function SettingsManager({
   const [hideSensitiveForPublic, setHideSensitiveForPublic] = useState(
     initialSettings.hideSensitiveForPublic
   );
+  const [showAttendanceForPublic, setShowAttendanceForPublic] = useState(
+    initialSettings.showAttendanceForPublic
+  );
   const [gioiMin, setGioiMin] = useState(String(initialSettings.gioiMin));
   const [khaMin, setKhaMin] = useState(String(initialSettings.khaMin));
   const [tbMin, setTbMin] = useState(String(initialSettings.tbMin));
@@ -30,6 +33,7 @@ export function SettingsManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           hideSensitiveForPublic,
+          showAttendanceForPublic,
           gioiMin: Number(gioiMin),
           khaMin: Number(khaMin),
           tbMin: Number(tbMin),
@@ -72,7 +76,7 @@ export function SettingsManager({
           </p>
         )}
 
-        <div className="space-y-2 border-b border-slate-200 pb-5">
+        <div className="space-y-3 border-b border-slate-200 pb-5">
           <h2 className="text-base font-semibold text-slate-900">
             Quyền riêng tư trang công khai (Viewer)
           </h2>
@@ -86,6 +90,17 @@ export function SettingsManager({
             <span className="text-sm text-slate-700">
               <strong>Ẩn Năm sinh và Nơi sinh</strong> đối với người xem chưa đăng nhập Admin.
               Khi bật, Viewer chỉ thấy Họ tên, Giới tính, Điểm và Xếp loại.
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={showAttendanceForPublic}
+              onChange={(e) => setShowAttendanceForPublic(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-slate-300"
+            />
+            <span className="text-sm text-slate-700">
+              <strong>Hiển thị tab Điểm danh / Chuyên cần</strong> trên trang công khai cho người xem (Viewer).
             </span>
           </label>
         </div>

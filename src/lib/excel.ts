@@ -1,10 +1,13 @@
 import * as XLSX from "xlsx";
+import type { AttendanceSummaryRow } from "@/lib/attendance";
 import {
+  ATTENDANCE_LABELS,
   GENDER_LABELS,
   RANK_LABELS,
   calculateRank,
   normalizeScore,
   type AcademicRankValue,
+  type AttendanceStatusValue,
   type GenderValue,
   type RankThresholds,
 } from "@/lib/ranking";
@@ -115,4 +118,49 @@ export function parseStudentsFromXlsxBuffer(
   }
 
   return parsed;
+}
+
+export interface AttendanceDetailExportRow {
+  date: string;
+  title: string | null;
+  classroomName: string;
+  studentName: string;
+  status: AttendanceStatusValue;
+  note: string | null;
+}
+
+export function exportAttendanceToXlsxBuffer(
+  summaryRows: AttendanceSummaryRow[],
+  detailRows: AttendanceDetailExportRow[]
+): Buffer {
+  const summarySheet = XLSX.utils.json_to_sheet(
+    summaryRows.map((row, idx) => ({
+      STT: idx + 1,
+      "Lớp": row.classroomName,
+      "Họ tên": row.fullName,
+      "Tổng buổi": row.totalSessions,
+      "Có mặt": row.present,
+      "Đi muộn": row.late,
+      "Vắng có phép": row.excused,
+      "Vắng không phép": row.unexcused,
+      "Tỷ lệ chuyên cần (%)": row.attendanceRate,
+    }))
+  );
+
+  const detailSheet = XLSX.utils.json_to_sheet(
+    detailRows.map((row, idx) => ({
+      STT: idx + 1,
+      "Ngày": row.date,
+      "Lớp": row.classroomName,
+      "Buổi học": row.title ?? "",
+      "Họ tên": row.studentName,
+      "Trạng thái": ATTENDANCE_LABELS[row.status],
+      "Ghi chú": row.note ?? "",
+    }))
+  );
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, summarySheet, "TongHopChuyenCan");
+  XLSX.utils.book_append_sheet(workbook, detailSheet, "ChiTietDiemDanh");
+  return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }

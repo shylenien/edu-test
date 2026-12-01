@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  CalendarCheck,
   Download,
   ExternalLink,
   FileText,
@@ -16,6 +17,10 @@ import {
 } from "lucide-react";
 import { RankBadge } from "@/components/RankBadge";
 import { signInWithSSO, signOutUser } from "@/app/actions/auth";
+import type {
+  AttendanceSessionSummary,
+  AttendanceSummaryRow,
+} from "@/lib/attendance";
 import { getDriveDownloadUrl } from "@/lib/drive";
 import type { PublicDocumentItem } from "@/lib/public-overview";
 import {
@@ -39,7 +44,10 @@ interface PublicClassroomViewProps {
   classrooms: ClassroomItem[];
   students: SanitizedPublicStudent[];
   documents: PublicDocumentItem[];
+  attendanceSummary: AttendanceSummaryRow[];
+  attendanceSessions: AttendanceSessionSummary[];
   hideSensitive: boolean;
+  showAttendance: boolean;
   user: {
     name?: string | null;
     email?: string | null;
@@ -52,11 +60,16 @@ export function PublicClassroomView({
   classrooms,
   students,
   documents,
+  attendanceSummary,
+  attendanceSessions,
   hideSensitive,
+  showAttendance,
   user,
   dbError = false,
 }: PublicClassroomViewProps) {
-  const [activeTab, setActiveTab] = useState<"students" | "documents">("students");
+  const [activeTab, setActiveTab] = useState<
+    "students" | "documents" | "attendance"
+  >("students");
   const [selectedClassroom, setSelectedClassroom] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [genderFilter, setGenderFilter] = useState<string>("ALL");
@@ -101,6 +114,26 @@ export function PublicClassroomView({
       return true;
     });
   }, [documents, selectedClassroom, searchQuery]);
+
+  const filteredAttendanceSummary = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return attendanceSummary.filter((row) => {
+      if (selectedClassroom !== "ALL" && row.classroomId !== selectedClassroom) {
+        return false;
+      }
+      if (q && !row.fullName.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [attendanceSummary, selectedClassroom, searchQuery]);
+
+  const filteredSessions = useMemo(() => {
+    if (selectedClassroom === "ALL") return attendanceSessions;
+    return attendanceSessions.filter(
+      (s) => s.classroomId === selectedClassroom
+    );
+  }, [attendanceSessions, selectedClassroom]);
 
   const stats = useMemo(
     () => computeStudentStats(filteredStudents),
@@ -317,9 +350,23 @@ export function PublicClassroomView({
             <FileText className="h-4 w-4" />
             Tài liệu lớp học ({filteredDocuments.length})
           </button>
+          {showAttendance && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("attendance")}
+              className={`inline-flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+                activeTab === "attendance"
+                  ? "border-indigo-600 text-indigo-600"
+                  : "border-transparent text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <CalendarCheck className="h-4 w-4" />
+              Chuyên cần / Điểm danh ({filteredSessions.length} buổi)
+            </button>
+          )}
         </div>
 
-        {/* Read-only Student Table or Documents List */}
+        {/* Read-only Student Table, Documents, or Attendance */}
         {activeTab === "students" ? (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="overflow-x-auto">
@@ -388,7 +435,7 @@ export function PublicClassroomView({
             </table>
           </div>
         </section>
-        ) : (
+        ) : activeTab === "documents" ? (
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filteredDocuments.length === 0 ? (
             <div className="col-span-full rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
@@ -443,6 +490,129 @@ export function PublicClassroomView({
                 </div>
               </div>
             ))
+          )}
+        </section>
+        ) : (
+        <section className="space-y-6">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
+              <h2 className="text-sm font-semibold text-slate-800">
+                Tổng hợp chuyên cần theo học sinh
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">STT</th>
+                    <th className="px-4 py-3">Lớp</th>
+                    <th className="px-4 py-3">Họ tên</th>
+                    <th className="px-4 py-3">Tổng buổi</th>
+                    <th className="px-4 py-3">Có mặt</th>
+                    <th className="px-4 py-3">Đi muộn</th>
+                    <th className="px-4 py-3">Vắng (P/KP)</th>
+                    <th className="px-4 py-3">Tỷ lệ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {filteredAttendanceSummary.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        className="px-4 py-8 text-center text-slate-500"
+                      >
+                        Chưa có dữ liệu điểm danh.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredAttendanceSummary.map((row, index) => (
+                      <tr key={row.studentId} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 text-slate-500">{index + 1}</td>
+                        <td className="px-4 py-3 font-medium text-slate-700">
+                          {row.classroomName}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          {row.fullName}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {row.totalSessions}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-emerald-700">
+                          {row.present}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-amber-700">
+                          {row.late}
+                        </td>
+                        <td className="px-4 py-3 text-rose-700">
+                          {row.excused} / {row.unexcused}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              row.attendanceRate >= 90
+                                ? "bg-emerald-100 text-emerald-800"
+                                : row.attendanceRate >= 75
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {row.attendanceRate}%
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {filteredSessions.length > 0 && (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
+                <h2 className="text-sm font-semibold text-slate-800">
+                  Các buổi điểm danh gần đây
+                </h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                  <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3">Ngày</th>
+                      <th className="px-4 py-3">Lớp</th>
+                      <th className="px-4 py-3">Buổi học</th>
+                      <th className="px-4 py-3">Có mặt</th>
+                      <th className="px-4 py-3">Muộn</th>
+                      <th className="px-4 py-3">Vắng (P/KP)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredSessions.map((s) => (
+                      <tr key={s.id}>
+                        <td className="px-4 py-3 font-medium text-slate-900">
+                          {s.date}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {s.classroomName}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {s.title ?? "-"}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-emerald-700">
+                          {s.present}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-amber-700">
+                          {s.late}
+                        </td>
+                        <td className="px-4 py-3 text-rose-700">
+                          {s.excused} / {s.unexcused}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </section>
         )}

@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
+import type { AttendanceSessionSummary } from "@/lib/attendance";
 import { prisma } from "@/lib/prisma";
-import { type AttendanceStatusValue } from "@/lib/ranking";
+import type { AttendanceStatusValue, GenderValue } from "@/lib/ranking";
 import { requireAdmin } from "@/lib/rbac";
-
-export const dynamic = "force-dynamic";
 
 function normalizeDateOnly(dateStr: string): Date {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -27,7 +26,7 @@ export async function GET(request: Request) {
 
   const targetDate = normalizeDateOnly(dateStr);
 
-  const [students, session] = await Promise.all([
+  const [students, session, pastSessions] = await Promise.all([
     prisma.student.findMany({
       where: { classroomId },
       orderBy: { fullName: "asc" },
@@ -41,6 +40,15 @@ export async function GET(request: Request) {
         records: true,
       },
     }),
+    prisma.attendanceSession.findMany({
+      where: { classroomId },
+      orderBy: { date: "desc" },
+      take: 20,
+      include: {
+        classroom: { select: { name: true } },
+        records: { select: { status: true } },
+      },
+    }),
   ]);
 
   const recordMap = new Map(
@@ -52,9 +60,33 @@ export async function GET(request: Request) {
     return {
       studentId: student.id,
       fullName: student.fullName,
-      gender: student.gender,
-      status: existing?.status ?? ("PRESENT" as AttendanceStatusValue),
+      gender: student.gender as GenderValue,
+      status: (existing?.status ?? "PRESENT") as AttendanceStatusValue,
       note: existing?.note ?? "",
+    };
+  });
+
+  const history: AttendanceSessionSummary[] = pastSessions.map((s) => {
+    let present = 0;
+    let late = 0;
+    let excused = 0;
+    let unexcused = 0;
+    for (const r of s.records) {
+      if (r.status === "PRESENT") present++;
+      else if (r.status === "LATE") late++;
+      else if (r.status === "EXCUSED") excused++;
+      else if (r.status === "UNEXCUSED") unexcused++;
+    }
+    return {
+      id: s.id,
+      classroomId: s.classroomId,
+      classroomName: s.classroom.name,
+      date: s.date.toISOString().slice(0, 10),
+      title: s.title,
+      present,
+      late,
+      excused,
+      unexcused,
     };
   });
 
@@ -62,6 +94,7 @@ export async function GET(request: Request) {
     sessionId: session?.id ?? null,
     title: session?.title ?? "",
     items,
+    history,
   });
 }
 
@@ -135,6 +168,28 @@ export async function POST(request: Request) {
     console.error("Save attendance error:", error);
     return NextResponse.json(
       { error: "Không thể lưu điểm danh." },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const guard = await requireAdmin();
+  if (!guard.authorized) return guard.response;
+
+  const { searchParams } = new URL(request.url);
+  const sessionId = searchParams.get("sessionId");
+  if (!sessionId) {
+    return NextResponse.json({ error: "Thiếu sessionId." }, { status: 400 });
+  }
+
+  try {
+    await prisma.attendanceSession.delete({ where: { id: sessionId } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Delete attendance session error:", error);
+    return NextResponse.json(
+      { error: "Không thể xóa buổi điểm danh." },
       { status: 400 }
     );
   }

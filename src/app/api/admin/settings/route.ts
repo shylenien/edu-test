@@ -21,6 +21,7 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as {
       hideSensitiveForPublic?: boolean;
+      showAttendanceForPublic?: boolean;
       gioiMin?: number;
       khaMin?: number;
       tbMin?: number;
@@ -43,6 +44,8 @@ export async function PATCH(request: Request) {
       update: {
         hideSensitiveForPublic:
           body.hideSensitiveForPublic ?? current.hideSensitiveForPublic,
+        showAttendanceForPublic:
+          body.showAttendanceForPublic ?? current.showAttendanceForPublic,
         gioiMin,
         khaMin,
         tbMin,
@@ -51,6 +54,8 @@ export async function PATCH(request: Request) {
         id: "default",
         hideSensitiveForPublic:
           body.hideSensitiveForPublic ?? current.hideSensitiveForPublic,
+        showAttendanceForPublic:
+          body.showAttendanceForPublic ?? current.showAttendanceForPublic,
         gioiMin,
         khaMin,
         tbMin,

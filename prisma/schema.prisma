@@ -68,12 +68,13 @@ model AttendanceRecord {
 }
 
 model SystemSetting {
-  id                     String   @id @default("default")
-  hideSensitiveForPublic Boolean  @default(false)
-  gioiMin                Float    @default(8.0)
-  khaMin                 Float    @default(6.5)
-  tbMin                  Float    @default(5.0)
-  updatedAt              DateTime @updatedAt
+  id                      String   @id @default("default")
+  hideSensitiveForPublic  Boolean  @default(false)
+  showAttendanceForPublic Boolean  @default(true)
+  gioiMin                 Float    @default(8.0)
+  khaMin                  Float    @default(6.5)
+  tbMin                   Float    @default(5.0)
+  updatedAt               DateTime @updatedAt
 }
 
 model Document {

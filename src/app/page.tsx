@@ -1,6 +1,13 @@
 import { auth } from "@/auth";
 import { PublicClassroomView } from "@/components/public/PublicClassroomView";
-import { getPublicOverviewData, type PublicDocumentItem } from "@/lib/public-overview";
+import type {
+  AttendanceSessionSummary,
+  AttendanceSummaryRow,
+} from "@/lib/attendance";
+import {
+  getPublicOverviewData,
+  type PublicDocumentItem,
+} from "@/lib/public-overview";
 import type { SanitizedPublicStudent } from "@/lib/ranking";
 import { isAdminRole } from "@/lib/rbac";
 
@@ -19,7 +26,10 @@ export default async function HomePage() {
   }> = [];
   let students: SanitizedPublicStudent[] = [];
   let documents: PublicDocumentItem[] = [];
+  let attendanceSummary: AttendanceSummaryRow[] = [];
+  let attendanceSessions: AttendanceSessionSummary[] = [];
   let hideSensitive = false;
+  let showAttendance = false;
   let dbError = false;
 
   try {
@@ -27,7 +37,10 @@ export default async function HomePage() {
     classrooms = overview.classrooms;
     students = overview.students;
     documents = overview.documents;
+    attendanceSummary = overview.attendanceSummary;
+    attendanceSessions = overview.attendanceSessions;
     hideSensitive = overview.hideSensitive;
+    showAttendance = overview.showAttendance;
   } catch {
     dbError = true;
   }
@@ -37,7 +50,10 @@ export default async function HomePage() {
       classrooms={classrooms}
       students={students}
       documents={documents}
+      attendanceSummary={attendanceSummary}
+      attendanceSessions={attendanceSessions}
       hideSensitive={hideSensitive}
+      showAttendance={showAttendance}
       dbError={dbError}
       user={
         session?.user
