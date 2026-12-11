@@ -41,7 +41,8 @@ export default async function HomePage() {
     attendanceSessions = overview.attendanceSessions;
     hideSensitive = overview.hideSensitive;
     showAttendance = overview.showAttendance;
-  } catch {
+  } catch (error) {
+    console.error("HomePage DB error:", error);
     dbError = true;
   }
 

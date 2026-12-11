@@ -214,15 +214,11 @@ export function PublicClassroomView({
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         {dbError && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            <strong>Chưa kết nối được cơ sở dữ liệu PostgreSQL.</strong> Hãy chạy{" "}
+            <strong>Chưa kết nối được cơ sở dữ liệu PostgreSQL.</strong> Vui lòng kiểm tra lại biến{" "}
             <code className="rounded bg-amber-100 px-1.5 py-0.5">
-              docker compose up -d
+              DATABASE_URL
             </code>{" "}
-            và{" "}
-            <code className="rounded bg-amber-100 px-1.5 py-0.5">
-              npx prisma migrate dev
-            </code>{" "}
-            để khởi tạo dữ liệu.
+            trên Vercel Environment Variables hoặc trạng thái dự án Supabase.
           </div>
         )}
 
