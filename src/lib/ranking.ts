@@ -49,6 +49,26 @@ export function normalizeScore(raw: unknown): number | null {
 }
 
 /**
+ * Computes average score from available subject scores (Math, Literature, English).
+ * Falls back to manual average if no subject scores are provided.
+ */
+export function computeAverageScore(
+  mathScore: number | null,
+  literatureScore: number | null,
+  englishScore: number | null,
+  fallbackAverage: number | null = null
+): number | null {
+  const scores = [mathScore, literatureScore, englishScore].filter(
+    (s): s is number => s !== null && Number.isFinite(s)
+  );
+  if (scores.length === 0) {
+    return fallbackAverage;
+  }
+  const sum = scores.reduce((acc, s) => acc + s, 0);
+  return Math.round((sum / scores.length) * 100) / 100;
+}
+
+/**
  * Automatically computes academic rank from an overall score and configured thresholds.
  */
 export function calculateRank(
@@ -86,6 +106,9 @@ export interface PublicStudentInput {
   birthYear: number;
   birthPlace: string;
   gender: GenderValue;
+  mathScore: number | null;
+  literatureScore: number | null;
+  englishScore: number | null;
   averageScore: number | null;
   rank: AcademicRankValue;
   isRankOverridden: boolean;

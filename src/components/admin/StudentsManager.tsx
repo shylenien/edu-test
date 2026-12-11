@@ -7,6 +7,8 @@ import {
   GENDER_LABELS,
   RANK_LABELS,
   calculateRank,
+  computeAverageScore,
+  normalizeScore,
   type AcademicRankValue,
   type GenderValue,
   type RankThresholds,
@@ -25,6 +27,9 @@ export interface AdminStudentItem {
   birthYear: number;
   birthPlace: string;
   gender: GenderValue;
+  mathScore: number | null;
+  literatureScore: number | null;
+  englishScore: number | null;
   averageScore: number | null;
   rank: AcademicRankValue;
   isRankOverridden: boolean;
@@ -51,6 +56,9 @@ export function StudentsManager({
   const [birthYear, setBirthYear] = useState("2011");
   const [birthPlace, setBirthPlace] = useState("");
   const [gender, setGender] = useState<GenderValue>("MALE");
+  const [mathScore, setMathScore] = useState("");
+  const [literatureScore, setLiteratureScore] = useState("");
+  const [englishScore, setEnglishScore] = useState("");
   const [averageScore, setAverageScore] = useState("");
   const [isRankOverridden, setIsRankOverridden] = useState(false);
   const [manualRank, setManualRank] = useState<AcademicRankValue>("TRUNG_BINH");
@@ -59,11 +67,26 @@ export function StudentsManager({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const parsedMath = useMemo(() => normalizeScore(mathScore), [mathScore]);
+  const parsedLiterature = useMemo(
+    () => normalizeScore(literatureScore),
+    [literatureScore]
+  );
+  const parsedEnglish = useMemo(
+    () => normalizeScore(englishScore),
+    [englishScore]
+  );
+  const hasSubjectScore =
+    parsedMath !== null || parsedLiterature !== null || parsedEnglish !== null;
+
   const parsedScore = useMemo(() => {
-    if (averageScore.trim() === "") return null;
-    const n = Number(averageScore);
-    return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : null;
-  }, [averageScore]);
+    return computeAverageScore(
+      parsedMath,
+      parsedLiterature,
+      parsedEnglish,
+      normalizeScore(averageScore)
+    );
+  }, [parsedMath, parsedLiterature, parsedEnglish, averageScore]);
 
   const previewRank = useMemo(() => {
     if (isRankOverridden) return manualRank;
@@ -89,6 +112,9 @@ export function StudentsManager({
     setBirthYear("2011");
     setBirthPlace("");
     setGender("MALE");
+    setMathScore("");
+    setLiteratureScore("");
+    setEnglishScore("");
     setAverageScore("");
     setIsRankOverridden(false);
     setManualRank("TRUNG_BINH");
@@ -115,6 +141,9 @@ export function StudentsManager({
           birthYear: Number(birthYear),
           birthPlace,
           gender,
+          mathScore: parsedMath,
+          literatureScore: parsedLiterature,
+          englishScore: parsedEnglish,
           averageScore: parsedScore,
           isRankOverridden,
           rank: previewRank,
@@ -143,6 +172,11 @@ export function StudentsManager({
     setBirthYear(String(s.birthYear));
     setBirthPlace(s.birthPlace);
     setGender(s.gender);
+    setMathScore(s.mathScore !== null ? String(s.mathScore) : "");
+    setLiteratureScore(
+      s.literatureScore !== null ? String(s.literatureScore) : ""
+    );
+    setEnglishScore(s.englishScore !== null ? String(s.englishScore) : "");
     setAverageScore(s.averageScore !== null ? String(s.averageScore) : "");
     setIsRankOverridden(s.isRankOverridden);
     setManualRank(s.rank);
@@ -326,7 +360,7 @@ export function StudentsManager({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">
-              Điểm tổng kết (0 - 10)
+              Điểm Toán (0 - 10)
             </label>
             <input
               type="number"
@@ -334,9 +368,64 @@ export function StudentsManager({
               min={0}
               max={10}
               placeholder="Ví dụ: 8.5"
-              value={averageScore}
-              onChange={(e) => setAverageScore(e.target.value)}
+              value={mathScore}
+              onChange={(e) => setMathScore(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">
+              Điểm Văn (0 - 10)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min={0}
+              max={10}
+              placeholder="Ví dụ: 8.0"
+              value={literatureScore}
+              onChange={(e) => setLiteratureScore(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">
+              Điểm Anh (0 - 10)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min={0}
+              max={10}
+              placeholder="Ví dụ: 8.5"
+              value={englishScore}
+              onChange={(e) => setEnglishScore(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">
+              Điểm tổng kết {hasSubjectScore ? "(tự tính)" : "(0 - 10)"}
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min={0}
+              max={10}
+              disabled={hasSubjectScore}
+              placeholder="Tự tính từ Toán, Văn, Anh"
+              value={
+                hasSubjectScore
+                  ? parsedScore !== null
+                    ? parsedScore.toFixed(2)
+                    : ""
+                  : averageScore
+              }
+              onChange={(e) => setAverageScore(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-700"
             />
           </div>
 
@@ -434,6 +523,9 @@ export function StudentsManager({
                   <th className="px-4 py-3">Năm sinh</th>
                   <th className="px-4 py-3">Nơi sinh</th>
                   <th className="px-4 py-3">Giới tính</th>
+                  <th className="px-4 py-3">Toán</th>
+                  <th className="px-4 py-3">Văn</th>
+                  <th className="px-4 py-3">Anh</th>
                   <th className="px-4 py-3">Điểm TK</th>
                   <th className="px-4 py-3">Xếp loại</th>
                   <th className="px-4 py-3">Ghi chú</th>
@@ -444,7 +536,7 @@ export function StudentsManager({
                 {filteredStudents.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={9}
+                      colSpan={12}
                       className="px-4 py-8 text-center text-slate-500"
                     >
                       Chưa có học sinh nào.
@@ -453,9 +545,7 @@ export function StudentsManager({
                 ) : (
                   filteredStudents.map((s) => (
                     <tr key={s.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-medium text-slate-700">
-                        {s.classroom.name}
-                      </td>
+                      <td className="px-4 py-3 text-slate-500">{s.classroom.name}</td>
                       <td className="px-4 py-3 font-semibold text-slate-900">
                         {s.fullName}
                       </td>
@@ -466,9 +556,22 @@ export function StudentsManager({
                       <td className="px-4 py-3 text-slate-600">
                         {GENDER_LABELS[s.gender]}
                       </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {s.mathScore !== null ? s.mathScore.toFixed(1) : "-"}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {s.literatureScore !== null
+                          ? s.literatureScore.toFixed(1)
+                          : "-"}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {s.englishScore !== null
+                          ? s.englishScore.toFixed(1)
+                          : "-"}
+                      </td>
                       <td className="px-4 py-3 font-medium text-slate-800">
                         {s.averageScore !== null
-                          ? s.averageScore.toFixed(1)
+                          ? s.averageScore.toFixed(2)
                           : "-"}
                       </td>
                       <td className="px-4 py-3">

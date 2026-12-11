@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_THRESHOLDS,
   calculateRank,
+  computeAverageScore,
   computeStudentStats,
   normalizeScore,
   resolveStudentRank,
@@ -9,13 +10,20 @@ import {
   type PublicStudentInput,
 } from "@/lib/ranking";
 
-describe("normalizeScore", () => {
+describe("normalizeScore & computeAverageScore", () => {
   it("clamps, rounds, and handles empty values", () => {
     expect(normalizeScore("")).toBeNull();
     expect(normalizeScore(null)).toBeNull();
     expect(normalizeScore(12)).toBe(10);
     expect(normalizeScore(-2)).toBe(0);
     expect(normalizeScore("8.456")).toBe(8.46);
+  });
+
+  it("computes average from subject scores or falls back", () => {
+    expect(computeAverageScore(9, 8, 7)).toBe(8);
+    expect(computeAverageScore(8.5, 7.5, null)).toBe(8);
+    expect(computeAverageScore(null, null, null, 6.8)).toBe(6.8);
+    expect(computeAverageScore(null, null, null, null)).toBeNull();
   });
 });
 
@@ -46,6 +54,9 @@ describe("sanitizeStudentForPublic", () => {
     birthYear: 2011,
     birthPlace: "Hà Nội",
     gender: "FEMALE",
+    mathScore: 9.0,
+    literatureScore: 8.7,
+    englishScore: 9.0,
     averageScore: 8.9,
     rank: "GIOI",
     isRankOverridden: false,

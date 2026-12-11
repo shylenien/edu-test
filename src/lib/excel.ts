@@ -5,6 +5,7 @@ import {
   GENDER_LABELS,
   RANK_LABELS,
   calculateRank,
+  computeAverageScore,
   normalizeScore,
   type AcademicRankValue,
   type AttendanceStatusValue,
@@ -17,6 +18,9 @@ export interface StudentExportRow {
   birthYear: number;
   birthPlace: string;
   gender: GenderValue;
+  mathScore: number | null;
+  literatureScore: number | null;
+  englishScore: number | null;
   averageScore: number | null;
   rank: AcademicRankValue;
   note: string | null;
@@ -31,6 +35,9 @@ export function exportStudentsToXlsxBuffer(rows: StudentExportRow[]): Buffer {
     "Năm sinh": row.birthYear,
     "Nơi sinh": row.birthPlace,
     "Giới tính": GENDER_LABELS[row.gender],
+    "Toán": row.mathScore ?? "",
+    "Văn": row.literatureScore ?? "",
+    "Anh": row.englishScore ?? "",
     "Điểm tổng kết": row.averageScore ?? "",
     "Xếp loại": RANK_LABELS[row.rank],
     "Ghi chú": row.note ?? "",
@@ -47,6 +54,9 @@ export interface ParsedStudentImport {
   birthYear: number;
   birthPlace: string;
   gender: GenderValue;
+  mathScore: number | null;
+  literatureScore: number | null;
+  englishScore: number | null;
   averageScore: number | null;
   rank: AcademicRankValue;
   note: string | null;
@@ -99,8 +109,20 @@ export function parseStudentsFromXlsxBuffer(
       row["Giới tính"] ?? row["Gioi tinh"] ?? row["gender"]
     );
 
+    const mathScore = normalizeScore(row["Toán"] ?? row["Toan"] ?? row["mathScore"]);
+    const literatureScore = normalizeScore(
+      row["Văn"] ?? row["Van"] ?? row["Ngữ văn"] ?? row["literatureScore"]
+    );
+    const englishScore = normalizeScore(
+      row["Anh"] ?? row["Tiếng Anh"] ?? row["englishScore"]
+    );
     const scoreRaw = row["Điểm tổng kết"] ?? row["Diem"] ?? row["averageScore"];
-    const averageScore = normalizeScore(scoreRaw);
+    const averageScore = computeAverageScore(
+      mathScore,
+      literatureScore,
+      englishScore,
+      normalizeScore(scoreRaw)
+    );
 
     const noteVal = String(
       row["Ghi chú"] ?? row["Ghi chu"] ?? row["note"] ?? ""
@@ -111,6 +133,9 @@ export function parseStudentsFromXlsxBuffer(
       birthYear,
       birthPlace,
       gender,
+      mathScore,
+      literatureScore,
+      englishScore,
       averageScore,
       rank: calculateRank(averageScore, thresholds),
       note: noteVal || null,

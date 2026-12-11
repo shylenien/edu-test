@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  computeAverageScore,
   normalizeScore,
   resolveStudentRank,
   type AcademicRankValue,
@@ -35,6 +36,9 @@ export async function PATCH(
       birthYear?: number;
       birthPlace?: string;
       gender?: GenderValue;
+      mathScore?: number | null;
+      literatureScore?: number | null;
+      englishScore?: number | null;
       averageScore?: number | null;
       rank?: AcademicRankValue;
       isRankOverridden?: boolean;
@@ -42,10 +46,30 @@ export async function PATCH(
     };
 
     const settings = await getSystemSettings();
-    const averageScore =
+    const mathScore =
+      body.mathScore === undefined
+        ? existing.mathScore
+        : normalizeScore(body.mathScore);
+    const literatureScore =
+      body.literatureScore === undefined
+        ? existing.literatureScore
+        : normalizeScore(body.literatureScore);
+    const englishScore =
+      body.englishScore === undefined
+        ? existing.englishScore
+        : normalizeScore(body.englishScore);
+
+    const fallbackAverage =
       body.averageScore === undefined
         ? existing.averageScore
         : normalizeScore(body.averageScore);
+
+    const averageScore = computeAverageScore(
+      mathScore,
+      literatureScore,
+      englishScore,
+      fallbackAverage
+    );
 
     const isRankOverridden =
       body.isRankOverridden !== undefined
@@ -71,6 +95,9 @@ export async function PATCH(
           ? { birthPlace: body.birthPlace.trim() }
           : {}),
         ...(body.gender ? { gender: body.gender } : {}),
+        mathScore,
+        literatureScore,
+        englishScore,
         averageScore,
         rank,
         isRankOverridden,

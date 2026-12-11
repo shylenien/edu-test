@@ -29,6 +29,9 @@ model Student {
   birthYear         Int
   birthPlace        String
   gender            String             @default("MALE")
+  mathScore         Float?
+  literatureScore   Float?
+  englishScore      Float?
   averageScore      Float?
   rank              String             @default("TRUNG_BINH")
   isRankOverridden  Boolean            @default(false)

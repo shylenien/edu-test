@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  computeAverageScore,
   normalizeScore,
   resolveStudentRank,
   type AcademicRankValue,
@@ -40,6 +41,9 @@ export async function POST(request: Request) {
       birthYear?: number;
       birthPlace?: string;
       gender?: GenderValue;
+      mathScore?: number | null;
+      literatureScore?: number | null;
+      englishScore?: number | null;
       averageScore?: number | null;
       rank?: AcademicRankValue;
       isRankOverridden?: boolean;
@@ -59,7 +63,15 @@ export async function POST(request: Request) {
     }
 
     const settings = await getSystemSettings();
-    const averageScore = normalizeScore(body.averageScore);
+    const mathScore = normalizeScore(body.mathScore);
+    const literatureScore = normalizeScore(body.literatureScore);
+    const englishScore = normalizeScore(body.englishScore);
+    const averageScore = computeAverageScore(
+      mathScore,
+      literatureScore,
+      englishScore,
+      normalizeScore(body.averageScore)
+    );
     const isRankOverridden = Boolean(body.isRankOverridden && body.rank);
     const rank = resolveStudentRank(
       averageScore,
@@ -75,6 +87,9 @@ export async function POST(request: Request) {
         birthYear: Math.trunc(birthYear),
         birthPlace,
         gender: body.gender ?? "MALE",
+        mathScore,
+        literatureScore,
+        englishScore,
         averageScore,
         rank,
         isRankOverridden,

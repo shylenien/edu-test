@@ -379,6 +379,9 @@ export function PublicClassroomView({
                   <th className="px-4 py-3">Năm sinh</th>
                   <th className="px-4 py-3">Nơi sinh</th>
                   <th className="px-4 py-3">Giới tính</th>
+                  <th className="px-4 py-3">Toán</th>
+                  <th className="px-4 py-3">Văn</th>
+                  <th className="px-4 py-3">Anh</th>
                   <th className="px-4 py-3">Điểm TK</th>
                   <th className="px-4 py-3">Xếp loại</th>
                   <th className="px-4 py-3">Ghi chú</th>
@@ -388,7 +391,7 @@ export function PublicClassroomView({
                 {filteredStudents.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={9}
+                      colSpan={12}
                       className="px-4 py-10 text-center text-slate-500"
                     >
                       Không có học sinh nào phù hợp với bộ lọc hiện tại.
@@ -417,9 +420,24 @@ export function PublicClassroomView({
                       <td className="px-4 py-3 text-slate-600">
                         {GENDER_LABELS[student.gender]}
                       </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {student.mathScore !== null
+                          ? student.mathScore.toFixed(1)
+                          : "-"}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {student.literatureScore !== null
+                          ? student.literatureScore.toFixed(1)
+                          : "-"}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {student.englishScore !== null
+                          ? student.englishScore.toFixed(1)
+                          : "-"}
+                      </td>
                       <td className="px-4 py-3 font-medium text-slate-800">
                         {student.averageScore !== null
-                          ? student.averageScore.toFixed(1)
+                          ? student.averageScore.toFixed(2)
                           : "-"}
                       </td>
                       <td className="px-4 py-3">
